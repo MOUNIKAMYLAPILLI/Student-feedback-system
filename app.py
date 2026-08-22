@@ -667,7 +667,7 @@ if __name__ == "__main__":
     print(" >>> Access Dashboard in browser at: http://127.0.0.1:5000")
     print(" >>> Real-Time WebSockets Engine: Active")
     print("=" * 65)
-    socketio.run(app, host="127.0.0.1", port=5000, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)
+    socketio.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=False, use_reloader=False, allow_unsafe_werkzeug=True)
 
 
 
