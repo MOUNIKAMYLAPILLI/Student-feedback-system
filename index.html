@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Feedback Sentiment Analysis · AI Dashboard</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js CDN for Analytics Graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Socket.IO Client Library CDN for Real-Time Multi-User Communication -->
+    
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+
+    <!-- Soft Ambient Background Circles -->
+    <div class="pastel-bg-glow">
+        <div class="glow-circle circle-pink"></div>
+        <div class="glow-circle circle-purple"></div>
+        <div class="glow-circle circle-lavender"></div>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="navbar">
+        <div class="nav-container">
+            <div class="brand">
+                <div class="brand-icon">🎓</div>
+                <div>
+                    <h1 class="brand-title">Feedback<span class="brand-highlight">AI</span></h1>
+                    <p class="brand-subtitle">Student Sentiment Analysis & Faculty Analytics 🩵</p>
+                </div>
+            </div>
+
+            <div class="nav-status">
+                <span class="status-pulse"></span>
+                <span class="status-label">Real-Time WebSockets Active</span>
+                <span class="status-pill">TF-IDF & Multi-User</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <div class="dashboard-container">
+
+        <!-- 1. Dashboard Header Section -->
+        <section class="dashboard-header">
+            <div class="header-badge">🩵 AI-Powered Student Analytics</div>
+            <h1 class="main-title">Student Feedback Sentiment Analysis</h1>
+            <p class="main-subtitle">
+                An intelligent natural language processing dashboard for evaluating faculty teaching performance, analyzing student sentiment, and automatically generating faculty ratings.
+            </p>
+        </section>
+
+        <!-- 2. Sentiment Summary KPI Cards -->
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-icon icon-purple">💬</div>
+                <div class="kpi-info">
+                    <span class="kpi-title">Total Feedback</span>
+                    <h3 class="kpi-value" id="kpiTotal">{{ global_stats.total_feedback if global_stats else 0 }}</h3>
+                    <span class="kpi-subtext">Across {{ global_stats.faculty_count if global_stats else 5 }} Faculty Members</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon icon-green">😊</div>
+                <div class="kpi-info">
+                    <span class="kpi-title">Positive Sentiment</span>
+                    <h3 class="kpi-value pos-text" id="kpiPos">{{ global_stats.pos_pct if global_stats else 0 }}%</h3>
+                    <span class="kpi-subtext" id="kpiPosSubtext">{{ global_stats.pos_count if global_stats else 0 }} Positive Reviews</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon icon-amber">😐</div>
+                <div class="kpi-info">
+                    <span class="kpi-title">Neutral Sentiment</span>
+                    <h3 class="kpi-value neu-text" id="kpiNeu">{{ global_stats.neu_pct if global_stats else 0 }}%</h3>
+                    <span class="kpi-subtext" id="kpiNeuSubtext">{{ global_stats.neu_count if global_stats else 0 }} Neutral Reviews</span>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <div class="kpi-icon icon-rose">😞</div>
+                <div class="kpi-info">
+                    <span class="kpi-title">Negative Sentiment</span>
+                    <h3 class="kpi-value neg-text" id="kpiNeg">{{ global_stats.neg_pct if global_stats else 0 }}%</h3>
+                    <span class="kpi-subtext" id="kpiNegSubtext">{{ global_stats.neg_count if global_stats else 0 }} Constructive Reviews</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 3. Faculty Performance & Overall Ratings Showcase -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">⭐ Faculty Performance & Ratings</h2>
+                    <p class="section-subtitle">Dynamically calculated overall faculty ratings derived from student feedback sentiment</p>
+                </div>
+                <span class="section-badge">Sorted by Rating</span>
+            </div>
+
+            <div class="faculty-grid">
+                {% if faculty_stats %}
+                    {% for fac_name, fac in faculty_stats.items() %}
+                    <div class="faculty-card" data-faculty="{{ fac_name }}">
+                        <div class="faculty-card-top">
+                            <div class="faculty-avatar avatar-{{ loop.index }}">{{ fac.name.split()[-1][0] if fac.name else 'F' }}</div>
+                            <div class="faculty-details">
+                                <h3 class="faculty-name">{{ fac.name }}</h3>
+                                <span class="faculty-dept">{{ fac.dept }}</span>
+                            </div>
+                            <div class="faculty-score-badge">
+                                {% if fac.total_ratings > 0 %}
+                                    <span class="score-num fac-avg-num">{{ fac.average_rating }}</span>
+                                    <span class="score-denom">/ 5</span>
+                                {% else %}
+                                    <span class="score-num fac-avg-num" style="font-size: 13px;">N/A</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="faculty-stars">
+                            <span class="stars-gold fac-stars-display">{{ fac.stars_display }}</span>
+                            <span class="faculty-responses fac-responses-text">
+                                {% if fac.total_ratings > 0 %}
+                                    Based on {{ fac.total_ratings }} student rating{% if fac.total_ratings > 1 %}s{% endif %}
+                                {% else %}
+                                    No ratings yet
+                                {% endif %}
+                            </span>
+                        </div>
+                        <div class="rating-progress-bar">
+                            <div class="rating-fill fac-progress-fill" style="width: {{ fac.rating_percentage }}%;"></div>
+                        </div>
+                        <div class="faculty-stats-mini">
+                            <span>Positive: <strong class="pos-text fac-pos-pct">{{ fac.positive_pct }}%</strong></span>
+                            <span>Overall Rating: <strong class="fac-overall-text">{% if fac.total_ratings > 0 %}⭐ {{ fac.average_rating }} / 5.0{% else %}No ratings yet{% endif %}</strong></span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </section>
+
+        <!-- 4. Real-Data Analytics Charts & Graphs Section -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">📊 Real-Time Analytics Dashboard</h2>
+                    <p class="section-subtitle">Interactive visual analytics generated from student feedback ratings and sentiment data</p>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <!-- Chart 1: Overall Sentiment Distribution -->
+                <div class="chart-card">
+                    <h3 class="chart-title">Overall Sentiment Breakdown</h3>
+                    <div class="chart-container" id="containerChart1">
+                        <canvas id="sentimentDistributionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Faculty Average Ratings -->
+                <div class="chart-card">
+                    <h3 class="chart-title">Faculty Average Ratings (out of 5.0)</h3>
+                    <div class="chart-container" id="containerChart2">
+                        <canvas id="facultyRatingsChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 3: 1 to 5 Star Rating Distribution -->
+                <div class="chart-card">
+                    <h3 class="chart-title">AI Rating Distribution (1 to 5 Stars)</h3>
+                    <div class="chart-container" id="containerChart3">
+                        <canvas id="ratingDistributionChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Chart 4: Feedback Submissions Count Per Faculty -->
+                <div class="chart-card">
+                    <h3 class="chart-title">Submissions Count Per Faculty</h3>
+                    <div class="chart-container" id="containerChart4">
+                        <canvas id="facultySubmissionsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Feedback Input Form Section -->
+        <section class="dashboard-section" id="feedbackInputSection">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">📝 Analyze New Student Feedback</h2>
+                    <p class="section-subtitle">Submit written student feedback for automated sentiment analysis and AI rating generation</p>
+                </div>
+            </div>
+
+            <div class="form-card">
+                
+                {% if error_msg %}
+                <div class="error-alert-card" id="formErrorAlert">
+                    <span>⚠️</span>
+                    <div>{{ error_msg }}</div>
+                </div>
+                {% endif %}
+
+                <!-- Quick Prompts Chips -->
+                <div class="quick-prompts-bar">
+                    <span class="prompts-label">⚡ Sample Feedback Chips:</span>
+                    <div class="chips-container">
+                        <button type="button" class="sample-chip pos-chip" onclick="applySample('Mr. G. Chinnaya', 'The faculty explains concepts very clearly and lectures are extremely engaging!')">
+                            🟢 "Faculty explains clearly & engaging"
+                        </button>
+                        <button type="button" class="sample-chip pos-chip" onclick="applySample('Mrs. P. Sobha Rani', 'The teaching is excellent and laboratory sessions are extremely useful.')">
+                            🟢 "Teaching is excellent & lab sessions useful"
+                        </button>
+                        <button type="button" class="sample-chip neg-chip" onclick="applySample('Mr. D. Kiran Kumar', 'The lectures are difficult to understand and teaching method is confusing.')">
+                            🔴 "Lectures difficult & method confusing"
+                        </button>
+                        <button type="button" class="sample-chip neg-chip" onclick="applySample('Mrs. C. Renuka', 'The classes are boring and laboratory equipment is poor.')">
+                            🔴 "Classes boring & equipment poor"
+                        </button>
+                    </div>
+                </div>
+
+                <form id="feedbackForm" action="/predict" method="POST">
+
+                    
+                    <div class="form-grid">
+                        
+                        <!-- Select Faculty -->
+                        <div class="form-group full-width">
+                            <label for="facultySelect" class="form-label">Select Faculty Member *</label>
+                            <select name="faculty" id="facultySelect" class="form-select" required>
+                                <option value="">-- Choose Faculty Member --</option>
+                                {% for f in faculties %}
+                                    <option value="{{ f }}" {% if faculty == f %}selected{% endif %}>{{ f }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Feedback Textarea (Only Input Field) -->
+                        <div class="form-group full-width">
+                            <div class="label-with-counter">
+                                <label for="feedbackText" class="form-label">Write Student Feedback *</label>
+                                <span class="char-counter">Chars: <strong id="charCount">0</strong></span>
+                            </div>
+                            <textarea 
+                                name="feedback" 
+                                id="feedbackText" 
+                                class="form-textarea" 
+                                placeholder="Type detailed student feedback here (e.g. 'The faculty explains complex topics clearly and classes are highly interactive...')" 
+                                required 
+                                oninput="updateCharCount()">{{ feedback if feedback else '' }}</textarea>
+                        </div>
+
+                    </div>
+
+                    <!-- Form Action Buttons -->
+                    <div class="form-footer-actions">
+                        <button type="button" class="btn-secondary-pastel" onclick="resetFeedbackForm()">
+                            🔄 Reset Form
+                        </button>
+                        
+                        <button type="submit" class="btn-primary-purple" id="submitBtn">
+                            <span id="btnText">✨ Analyze Feedback & Generate Rating</span>
+                            <div id="btnSpinner" class="spinner-loader" style="display: none;"></div>
+                        </button>
+                    </div>
+
+                </form>
+            </div>
+        </section>
+
+        <!-- 6. Sentiment & Rating Result Section -->
+        <section class="dashboard-section" id="resultSection" style="{% if prediction %}display: block;{% else %}display: none;{% endif %}">
+            <div class="result-card-container {% if prediction == 'positive' %}res-pos{% elif prediction == 'negative' %}res-neg{% else %}res-neu{% endif %}" id="resultCardContainer">
+                
+                <div class="result-card-header">
+                    <div class="result-badge-pill">
+                        <span class="badge-dot"></span>
+                        AI Sentiment Analysis Result
+                    </div>
+                    <span class="result-time">Just Now</span>
+                </div>
+
+                <div class="result-card-content">
+                    
+                    <div class="result-emoji-box">
+                        <div class="result-emoji" id="resEmoji">
+                        {% if prediction == 'positive' %}😊{% elif prediction == 'negative' %}😞{% else %}😐{% endif %}
+                        </div>
+                    </div>
+
+                    <div class="result-main-details">
+                        <span class="result-label">Detected Sentiment</span>
+                        <h2 class="result-title" id="resTitle">{{ prediction|capitalize if prediction else 'Positive' }} Sentiment</h2>
+                        
+                        <div class="result-metrics-pills">
+                            <span class="metric-pill">👤 Faculty: <strong id="resFaculty">{{ faculty if faculty else '' }}</strong></span>
+                            <span class="metric-pill rating-highlight-pill">⭐ Faculty Rating: <strong id="resRating">{{ ai_rating if ai_rating else '4.0' }} / 5.0</strong> <span class="stars-gold-inline" id="resStars">{{ stars_display if stars_display else '' }}</span></span>
+                            <span class="metric-pill confidence-pill">🎯 Model Confidence: <strong id="resConfidence">{{ confidence if confidence else '95.0' }}%</strong></span>
+                        </div>
+
+                        <!-- Progress Bar Indicator -->
+                        <div class="result-meter-wrapper">
+                            <div class="result-meter-bar">
+                                <div class="result-meter-fill" id="resMeterFill" style="width: {{ confidence if confidence else 95 }}%;"></div>
+                            </div>
+                            <span class="meter-text">AI Model Confidence Score: <strong id="resConfidenceMeter">{{ confidence if confidence else '95.0' }}%</strong></span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="result-quote-box">
+                    <span class="quote-title">Analyzed Feedback Content:</span>
+                    <p class="quote-body" id="resQuote">"{{ feedback if feedback else '' }}"</p>
+                </div>
+
+            </div>
+        </section>
+
+
+
+        <!-- 7. Recent Feedback Submissions History -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">📋 Recent Feedback Submissions</h2>
+                    <p class="section-subtitle">Historical log of analyzed feedback submissions, AI ratings, and sentiment scores</p>
+                </div>
+                <div class="header-actions-group">
+                    <a href="/export-excel" class="btn-excel-export">
+                        📥 Export to Excel
+                    </a>
+                    <button type="button" class="btn-small-clear" onclick="clearFeedbackHistory()">Clear Log</button>
+                </div>
+            </div>
+
+            <div class="history-card">
+                <div class="table-responsive">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th>Faculty</th>
+                                <th>Feedback Excerpt</th>
+                                <th>AI Generated Rating</th>
+                                <th>AI Sentiment</th>
+                                <th>Confidence</th>
+                                <th>Date & Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Dashboard Footer -->
+    <footer class="dashboard-footer">
+        <div class="footer-content">
+            <p>🎓 <strong>Student Feedback Sentiment Analysis System</strong> — College AI Project Demo</p>
+            <p class="footer-sub">Powered by Python Flask & Scikit-Learn Machine Learning · Soft Baby Blue Theme 🩵</p>
+        </div>
+    </footer>
+
+    <!-- Client-Side Dashboard Script -->
+    <script>
+        if (typeof io === 'undefined') {
+            document.write('<script src="/socket.io/socket.io.js"><\/script>');
+        }
+    </script>
+    
+    <script>
+        const facultyStatsData = {{ faculty_stats|tojson if faculty_stats else '{}'|safe }};
+        const globalStatsData = {{ global_stats|tojson if global_stats else '{}'|safe }};
+        const recentFeedbacksData = {{ recent_feedbacks|tojson if recent_feedbacks else '[]'|safe }};
+
+        // Initialize Socket.IO Client with automatic reconnection fallback
+        const socket = (typeof io !== 'undefined') ? io() : null;
+
+        if (socket) {
+            // Socket connection lifecycle monitoring
+            socket.on('connect', () => {
+                console.log('[SOCKET] received event: connect');
+                console.log('[SOCKET] connected socket id:', socket.id);
+                const statusDot = document.querySelector('.status-pulse');
+                const statusLabel = document.querySelector('.status-label');
+                if (statusLabel) statusLabel.textContent = 'Real-Time WebSockets Active';
+                if (statusDot) statusDot.style.background = '#10B981';
+            });
+
+            socket.on('disconnect', (reason) => {
+                console.warn('[SOCKET] disconnected:', reason);
+                const statusDot = document.querySelector('.status-pulse');
+                const statusLabel = document.querySelector('.status-label');
+                if (statusLabel) statusLabel.textContent = 'Reconnecting...';
+                if (statusDot) statusDot.style.background = '#EF4444';
+            });
+
+            socket.on('connect_error', (error) => {
+                console.error('[SOCKET] connection error:', error);
+            });
+        }
+
+        // Chart instances tracking for clean destruction & updates
+        let chart1 = null;
+        let chart2 = null;
+        let chart3 = null;
+        let chart4 = null;
+
+        // Update character counter
+        function updateCharCount() {
+            const textEl = document.getElementById('feedbackText');
+            if (textEl) {
+                document.getElementById('charCount').textContent = textEl.value.length;
+            }
+        }
+
+        // Apply quick sample prompts
+        function applySample(facultyName, feedbackText) {
+            const facSelect = document.getElementById('facultySelect');
+            const txtInput = document.getElementById('feedbackText');
+            if (facSelect) facSelect.value = facultyName;
+            if (txtInput) txtInput.value = feedbackText;
+            updateCharCount();
+            const inputSec = document.getElementById('feedbackInputSection');
+            if (inputSec) inputSec.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Reset feedback form
+        function resetFeedbackForm() {
+            const form = document.getElementById('feedbackForm');
+            if (form) form.reset();
+            updateCharCount();
+        }
+
+        // Show loading spinner on submit
+        function showLoading() {
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+            const submitBtn = document.getElementById('submitBtn');
+            if (btnText) btnText.style.display = 'none';
+            if (btnSpinner) btnSpinner.style.display = 'inline-block';
+            if (submitBtn) submitBtn.disabled = true;
+        }
+
+        // Hide loading spinner after submission
+        function hideLoading() {
+            const btnText = document.getElementById('btnText');
+            const btnSpinner = document.getElementById('btnSpinner');
+            const submitBtn = document.getElementById('submitBtn');
+            if (btnText) btnText.style.display = 'inline';
+            if (btnSpinner) btnSpinner.style.display = 'none';
+            if (submitBtn) submitBtn.disabled = false;
+        }
+
+        // Real-Time Helper: Update KPI Cards UI
+        function updateKPIUI(g) {
+            if (!g) return;
+            const kpiTotal = document.getElementById('kpiTotal');
+            if (kpiTotal) kpiTotal.textContent = (g.total_feedback !== undefined) ? g.total_feedback : 0;
+            
+            const kpiPos = document.getElementById('kpiPos');
+            if (kpiPos) kpiPos.textContent = `${g.pos_pct || 0}%`;
+            const kpiPosSub = document.getElementById('kpiPosSubtext');
+            if (kpiPosSub) kpiPosSub.textContent = `${g.pos_count || 0} Positive Reviews`;
+
+            const kpiNeu = document.getElementById('kpiNeu');
+            if (kpiNeu) kpiNeu.textContent = `${g.neu_pct || 0}%`;
+            const kpiNeuSub = document.getElementById('kpiNeuSubtext');
+            if (kpiNeuSub) kpiNeuSub.textContent = `${g.neu_count || 0} Neutral Reviews`;
+
+            const kpiNeg = document.getElementById('kpiNeg');
+            if (kpiNeg) kpiNeg.textContent = `${g.neg_pct || 0}%`;
+            const kpiNegSub = document.getElementById('kpiNegSubtext');
+            if (kpiNegSub) kpiNegSub.textContent = `${g.neg_count || 0} Constructive Reviews`;
+        }
+
+        // Real-Time Helper: Update Faculty Performance Cards UI
+        function updateFacultyCardsUI(stats) {
+            if (!stats) return;
+            document.querySelectorAll('.faculty-card').forEach(card => {
+                const facName = card.getAttribute('data-faculty');
+                if (facName && stats[facName]) {
+                    const f = stats[facName];
+                    const numEl = card.querySelector('.fac-avg-num');
+                    if (numEl) {
+                        numEl.textContent = f.total_ratings > 0 ? f.average_rating : 'N/A';
+                        numEl.style.fontSize = f.total_ratings > 0 ? '' : '13px';
+                    }
+                    const starsEl = card.querySelector('.fac-stars-display');
+                    if (starsEl) starsEl.textContent = f.stars_display;
+                    const respEl = card.querySelector('.fac-responses-text');
+                    if (respEl) {
+                        respEl.textContent = f.total_ratings > 0 
+                            ? `Based on ${f.total_ratings} student rating${f.total_ratings > 1 ? 's' : ''}`
+                            : 'No ratings yet';
+                    }
+                    const fillEl = card.querySelector('.fac-progress-fill');
+                    if (fillEl) fillEl.style.width = `${f.rating_percentage}%`;
+                    const posEl = card.querySelector('.fac-pos-pct');
+                    if (posEl) posEl.textContent = `${f.positive_pct}%`;
+                    const overallEl = card.querySelector('.fac-overall-text');
+                    if (overallEl) {
+                        overallEl.textContent = f.total_ratings > 0 ? `⭐ ${f.average_rating} / 5.0` : 'No ratings yet';
+                    }
+                }
+            });
+        }
+
+        // Render Real-Data Analytics Charts using Chart.js
+        function renderDashboardCharts() {
+            try {
+                const totalFeedback = globalStatsData ? (globalStatsData.total_feedback || 0) : 0;
+
+                // Destroy existing charts to prevent canvas re-use errors
+                if (chart1) { try { chart1.destroy(); } catch(e){} chart1 = null; }
+                if (chart2) { try { chart2.destroy(); } catch(e){} chart2 = null; }
+                if (chart3) { try { chart3.destroy(); } catch(e){} chart3 = null; }
+                if (chart4) { try { chart4.destroy(); } catch(e){} chart4 = null; }
+
+                // Handle Empty State if no feedback exists
+                if (totalFeedback === 0) {
+                    const emptyNoticeHtml = `
+                        <div class="empty-chart-notice">
+                            <span style="font-size: 28px;">📊</span>
+                            <span>No feedback data available yet.</span>
+                            <span style="font-size: 11px; font-weight: normal; opacity: 0.8;">Submit feedback to generate real-time analytics.</span>
+                        </div>
+                    `;
+                    ['containerChart1', 'containerChart2', 'containerChart3', 'containerChart4'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.innerHTML = emptyNoticeHtml;
+                    });
+                    return;
+                }
+
+                // Ensure container elements contain canvas tags before referencing context
+                const chartContainers = [
+                    { containerId: 'containerChart1', canvasId: 'sentimentDistributionChart' },
+                    { containerId: 'containerChart2', canvasId: 'facultyRatingsChart' },
+                    { containerId: 'containerChart3', canvasId: 'ratingDistributionChart' },
+                    { containerId: 'containerChart4', canvasId: 'facultySubmissionsChart' }
+                ];
+
+                chartContainers.forEach(c => {
+                    const container = document.getElementById(c.containerId);
+                    if (container && !container.querySelector('canvas')) {
+                        container.innerHTML = `<canvas id="${c.canvasId}"></canvas>`;
+                    }
+                });
+
+                const facNames = [];
+                const facRatings = [];
+                const facCounts = [];
+                
+                if (facultyStatsData && Object.keys(facultyStatsData).length > 0) {
+                    Object.values(facultyStatsData).forEach(f => {
+                        facNames.push(f.name);
+                        facRatings.push(f.average_rating);
+                        facCounts.push(f.total_ratings);
+                    });
+                }
+
+                // Chart 1: Sentiment Distribution (Doughnut)
+                const canvas1 = document.getElementById('sentimentDistributionChart');
+                if (canvas1) {
+                    chart1 = new Chart(canvas1.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Positive Sentiment', 'Neutral Sentiment', 'Negative Sentiment'],
+                            datasets: [{
+                                data: [globalStatsData.pos_count || 0, globalStatsData.neu_count || 0, globalStatsData.neg_count || 0],
+                                backgroundColor: ['#059669', '#D97706', '#E11D48'],
+                                borderWidth: 3,
+                                borderColor: '#FFFFFF'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { position: 'bottom', labels: { color: '#0C4A6E', font: { weight: '600' } } }
+                            },
+                            cutout: '70%'
+                        }
+                    });
+                }
+
+                // Chart 2: Faculty Average Ratings (Bar)
+                const canvas2 = document.getElementById('facultyRatingsChart');
+                if (canvas2) {
+                    chart2 = new Chart(canvas2.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: facNames,
+                            datasets: [{
+                                label: 'Average Rating (out of 5.0)',
+                                data: facRatings,
+                                backgroundColor: '#38BDF8',
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { beginAtZero: true, max: 5.0, ticks: { color: '#64748B' } },
+                                x: { ticks: { color: '#0C4A6E', font: { weight: '600' } }, grid: { display: false } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+
+                // Chart 3: 1 to 5 Star Rating Distribution (Bar Histogram)
+                const starDist = globalStatsData.star_distribution || {1:0, 2:0, 3:0, 4:0, 5:0};
+                const canvas3 = document.getElementById('ratingDistributionChart');
+                if (canvas3) {
+                    chart3 = new Chart(canvas3.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: ['1 Star', '2 Stars', '3 Stars', '4 Stars', '5 Stars'],
+                            datasets: [{
+                                label: 'Number of Reviews',
+                                data: [starDist[1]||0, starDist[2]||0, starDist[3]||0, starDist[4]||0, starDist[5]||0],
+                                backgroundColor: ['#EF4444', '#F97316', '#FBBF24', '#38BDF8', '#10B981'],
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1, color: '#64748B' } },
+                                x: { ticks: { color: '#0C4A6E', font: { weight: '600' } }, grid: { display: false } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+
+                // Chart 4: Submissions Count Per Faculty
+                const canvas4 = document.getElementById('facultySubmissionsChart');
+                if (canvas4) {
+                    chart4 = new Chart(canvas4.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: facNames,
+                            datasets: [{
+                                label: 'Total Submissions',
+                                data: facCounts,
+                                backgroundColor: '#0284C7',
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: { beginAtZero: true, ticks: { stepSize: 1, color: '#64748B' } },
+                                x: { ticks: { color: '#0C4A6E', font: { weight: '600' } }, grid: { display: false } }
+                            },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Error rendering dashboard charts:', err);
+            }
+        }
+
+        // Feedback History Table Management
+        function handleFeedbackHistory() {
+            const history = recentFeedbacksData && recentFeedbacksData.length > 0 ? recentFeedbacksData : [];
+            renderHistoryTable(history);
+        }
+
+        // Safely update recent feedbacks array without duplicates
+        function updateRecentFeedbacks(newList) {
+            if (!Array.isArray(newList)) return;
+            recentFeedbacksData.length = 0;
+            const seenIds = new Set();
+            newList.forEach(item => {
+                if (item && item.id && !seenIds.has(item.id)) {
+                    seenIds.add(item.id);
+                    recentFeedbacksData.push(item);
+                }
+            });
+            handleFeedbackHistory();
+        }
+
+        // Prepend new submission item to history list without duplicating
+        function addSubmissionToHistory(item) {
+            if (!item || !item.id) return;
+            const exists = recentFeedbacksData.some(existing => existing.id === item.id);
+            if (!exists) {
+                recentFeedbacksData.unshift(item);
+                handleFeedbackHistory();
+            }
+        }
+
+        function renderHistoryTable(history) {
+            const tbody = document.getElementById('historyTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (!history || history.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted" style="text-align: center; padding: 20px; color: #64748B;">No feedback submitted yet.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            history.forEach(item => {
+                const tr = document.createElement('tr');
+                const s = (item.sentiment || '').toLowerCase();
+                const isPos = s === 'positive';
+                const isNeg = s === 'negative';
+                const badgeClass = isPos ? 'badge-pos' : (isNeg ? 'badge-neg' : 'badge-neu');
+                const badgeText = isPos ? '😊 Positive' : (isNeg ? '😞 Negative' : '😐 Neutral');
+                const ratingVal = item.rating !== undefined ? floatVal(item.rating) : 4.0;
+
+                tr.innerHTML = `
+                    <td><strong>${item.faculty || 'General'}</strong></td>
+                    <td class="history-excerpt">"${item.feedback || ''}"</td>
+                    <td>⭐ ${ratingVal.toFixed(1)} / 5.0</td>
+                    <td><span class="table-badge ${badgeClass}">${badgeText}</span></td>
+                    <td><strong>${item.confidence || 95}%</strong></td>
+                    <td class="text-muted">${item.timestamp || ''}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function floatVal(val) {
+            const n = parseFloat(val);
+            return isNaN(n) ? 4.0 : n;
+        }
+
+        function clearFeedbackHistory() {
+            if (confirm("Are you sure you want to clear all stored feedback data?")) {
+                const resultSec = document.getElementById('resultSection');
+                if (resultSec) resultSec.style.display = 'none';
+
+                if (socket && socket.connected) {
+                    socket.emit("clear_all_feedback");
+                } else {
+                    fetch('/api/clear-feedback', { method: 'POST' })
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data && data.success) {
+                                recentFeedbacksData.length = 0;
+                                processedFeedbackIds.clear();
+                                fetch('/api/faculty-ratings')
+                                    .then(r => r.json())
+                                    .then(st => {
+                                        if (st && st.success) {
+                                            Object.assign(facultyStatsData, st.faculty_stats || {});
+                                            Object.assign(globalStatsData, st.global_stats || {});
+                                            updateFacultyCardsUI(st.faculty_stats);
+                                            updateKPIUI(st.global_stats);
+                                            handleFeedbackHistory();
+                                            renderDashboardCharts();
+                                        }
+                                    });
+                            } else {
+                                alert("Failed to clear feedback history.");
+                            }
+                        })
+                        .catch(err => {
+                            console.error("Clear feedback request failed:", err);
+                            alert("Failed to clear feedback history.");
+                        });
+                }
+            }
+        }
+
+        // Deduplication Set: Track unique feedback IDs to prevent duplicate count increments
+        const processedFeedbackIds = new Set();
+
+        if (socket) {
+            // Socket.IO Listener: Receive real-time broadcasts from server when any student submits feedback
+            socket.on('feedback_updated', data => {
+                console.log("🔥 FEEDBACK UPDATE RECEIVED", data);
+                if (!data) return;
+
+                try {
+                    let isNew = false;
+                    if (data.new_submission && data.new_submission.id) {
+                        if (!processedFeedbackIds.has(data.new_submission.id)) {
+                            processedFeedbackIds.add(data.new_submission.id);
+                            isNew = true;
+                        }
+                    } else if (!data.new_submission) {
+                        processedFeedbackIds.clear();
+                    }
+
+                    if (isNew && data.new_submission) {
+                        displayResultSection({
+                            prediction: data.new_submission.sentiment,
+                            faculty: data.new_submission.faculty,
+                            feedback: data.new_submission.feedback,
+                            ai_rating: data.new_submission.rating,
+                            stars_display: data.new_submission.stars_display || '',
+                            confidence: data.new_submission.confidence
+                        });
+                    }
+
+                    if (data.faculty_stats) {
+                        Object.assign(facultyStatsData, data.faculty_stats);
+                        updateFacultyCardsUI(data.faculty_stats);
+                    }
+                    if (data.global_stats) {
+                        Object.assign(globalStatsData, data.global_stats);
+                        updateKPIUI(data.global_stats);
+                    }
+                    if (Array.isArray(data.recent_feedbacks)) {
+                        updateRecentFeedbacks(data.recent_feedbacks);
+                    }
+                    renderDashboardCharts();
+                } catch (err) {
+                    console.error('[SOCKET] Error handling feedback_updated handler:', err);
+                }
+            });
+
+            // Socket.IO Listener: Handle response for the active submitting client
+            socket.on('feedback_response', res => {
+                hideLoading();
+                if (res && res.success) {
+                    displayResultSection(res);
+                    updateDashboardStateFromResponse(res);
+                    resetFeedbackForm();
+                }
+            });
+
+            // Socket.IO Listener: Handle submission errors
+            socket.on('feedback_error', err => {
+                hideLoading();
+                if (err && err.error) {
+                    alert(err.error);
+                }
+            });
+        }
+
+        // Display Result Card Helper
+        function displayResultSection(res) {
+            if (!res) return;
+            const sec = document.getElementById('resultSection');
+            if (!sec) return;
+
+            const isPos = (res.prediction || '').toLowerCase() === 'positive';
+            const isNeg = (res.prediction || '').toLowerCase() === 'negative';
+            const cardContainer = document.getElementById('resultCardContainer');
+            if (cardContainer) {
+                cardContainer.className = 'result-card-container ' + (isPos ? 'res-pos' : (isNeg ? 'res-neg' : 'res-neu'));
+            }
+
+            const resEmoji = document.getElementById('resEmoji');
+            if (resEmoji) resEmoji.textContent = isPos ? '😊' : (isNeg ? '😞' : '😐');
+
+            const resTitle = document.getElementById('resTitle');
+            if (resTitle) resTitle.textContent = (res.prediction || '').charAt(0).toUpperCase() + (res.prediction || '').slice(1) + ' Sentiment';
+
+            const resFaculty = document.getElementById('resFaculty');
+            if (resFaculty) resFaculty.textContent = res.faculty || '';
+
+            const resRating = document.getElementById('resRating');
+            if (resRating) resRating.textContent = `${res.ai_rating || 4.0} / 5.0`;
+
+            const resStars = document.getElementById('resStars');
+            if (resStars) resStars.textContent = res.stars_display || '';
+
+            const resConfidence = document.getElementById('resConfidence');
+            if (resConfidence) resConfidence.textContent = `${res.confidence || 95}%`;
+
+            const resConfidenceMeter = document.getElementById('resConfidenceMeter');
+            if (resConfidenceMeter) resConfidenceMeter.textContent = `${res.confidence || 95}%`;
+
+            const resMeterFill = document.getElementById('resMeterFill');
+            if (resMeterFill) resMeterFill.style.width = `${res.confidence || 95}%`;
+
+            const resQuote = document.getElementById('resQuote');
+            if (resQuote) resQuote.textContent = `"${res.feedback || ''}"`;
+
+            sec.style.display = 'block';
+            sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // Helper to update dashboard state and history table from API/Socket response
+        function updateDashboardStateFromResponse(res) {
+            if (!res) return;
+            if (res.submission && res.submission.id) {
+                addSubmissionToHistory(res.submission);
+            }
+            if (res.faculty_stats) {
+                Object.assign(facultyStatsData, res.faculty_stats);
+                updateFacultyCardsUI(res.faculty_stats);
+            }
+            if (res.global_stats) {
+                Object.assign(globalStatsData, res.global_stats);
+                updateKPIUI(res.global_stats);
+            }
+            if (res.recent_feedbacks && Array.isArray(res.recent_feedbacks)) {
+                updateRecentFeedbacks(res.recent_feedbacks);
+            }
+            renderDashboardCharts();
+        }
+
+        // Intercept form submit for real-time WebSocket & JSON processing
+        document.getElementById('feedbackForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const facultySelect = document.getElementById('facultySelect');
+            const feedbackText = document.getElementById('feedbackText');
+            const faculty = facultySelect ? facultySelect.value : '';
+            const feedback = feedbackText ? feedbackText.value.trim() : '';
+
+            if (!faculty || !feedback) {
+                alert('Please select a faculty member and enter your feedback text.');
+                return;
+            }
+
+            showLoading();
+
+            if (socket && socket.connected) {
+                socket.emit('submit_feedback', { faculty: faculty, feedback: feedback });
+            } else {
+                fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ faculty: faculty, feedback: feedback })
+                })
+                .then(res => res.json())
+                .then(res => {
+                    hideLoading();
+                    if (res && res.success) {
+                        displayResultSection(res);
+                        updateDashboardStateFromResponse(res);
+                        resetFeedbackForm();
+                    } else if (res && res.error) {
+                        alert(res.error);
+                    }
+                })
+                .catch(err => {
+                    hideLoading();
+                    console.error('Submission error:', err);
+                    alert('Submission failed. Please try again.');
+                });
+            }
+        });
+
+        // Tab Visibility & Focus Auto-Sync Listener for Backgrounded Tabs
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                fetch('/api/faculty-ratings')
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data && data.success) {
+                            if (data.faculty_stats) {
+                                Object.assign(facultyStatsData, data.faculty_stats);
+                                updateFacultyCardsUI(data.faculty_stats);
+                            }
+                            if (data.global_stats) {
+                                Object.assign(globalStatsData, data.global_stats);
+                                updateKPIUI(data.global_stats);
+                            }
+                            if (data.recent_feedbacks) {
+                                updateRecentFeedbacks(data.recent_feedbacks);
+                            }
+                            renderDashboardCharts();
+                        }
+                    })
+                    .catch(err => console.warn('Visibility sync check failed:', err));
+            }
+        });
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            if (Array.isArray(recentFeedbacksData)) {
+                recentFeedbacksData.forEach(item => {
+                    if (item && item.id) processedFeedbackIds.add(item.id);
+                });
+            }
+            updateCharCount();
+            renderDashboardCharts();
+            handleFeedbackHistory();
+
+            // Highlight error alert if present
+            const errorAlert = document.getElementById('formErrorAlert');
+            if (errorAlert) {
+                errorAlert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+    </script>
+
+
+</body>
+</html>
+

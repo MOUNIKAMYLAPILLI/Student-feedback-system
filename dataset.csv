@@ -1,0 +1,17 @@
+feedback,sentiment
+"The faculty explains concepts very clearly",positive
+"The teaching is excellent",positive
+"I really enjoyed the classes",positive
+"The faculty is very helpful",positive
+"The laboratory sessions are useful",positive
+"The course content is interesting",positive
+"The teacher explains everything well",positive
+"I am happy with the teaching",positive
+"The classes are boring",negative
+"The faculty does not explain properly",negative
+"The lectures are difficult to understand",negative
+"I am not satisfied with the teaching",negative
+"The laboratory equipment is poor",negative
+"The classes are not useful",negative
+"The teaching method is confusing",negative
+"I don't like the course",negative
